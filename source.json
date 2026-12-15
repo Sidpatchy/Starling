@@ -1,0 +1,52 @@
+{
+  "name": "Starling",
+  "subtitle": "Reticulum Messenger",
+  "website": "https://github.com/Sidpatchy/Starling",
+  "apps": [
+    {
+      "name": "Starling",
+      "bundleIdentifier": "com.sidpatchy.Starling.524H4S3B9K",
+      "developerName": "Sidpatchy",
+      "localizedDescription": "Chat in Reticulum rooms and send direct messages with LXMF. Explore Starling offline in Local Preview. This is an experimental build.",
+      "category": "social",
+      "iconURL": "https://raw.githubusercontent.com/Sidpatchy/Starling/main/assets/branding/starling-light-512.png",
+      "screenshots": [
+        {
+          "imageURL": "https://raw.githubusercontent.com/Sidpatchy/Starling/main/assets/screenshots/mobile-navigation.png",
+          "width": 780,
+          "height": 1600
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/Sidpatchy/Starling/main/assets/screenshots/mobile-channel.png",
+          "width": 780,
+          "height": 1600
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/Sidpatchy/Starling/main/assets/screenshots/mobile-dm.png",
+          "width": 780,
+          "height": 1600
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSBluetoothAlwaysUsageDescription": "Starling uses Bluetooth to connect to a nearby RNode radio when you configure a BLE interface.",
+          "NSLocalNetworkUsageDescription": "Starling uses the local network to connect to configured Reticulum peers and Wi-Fi RNodes."
+        }
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "buildVersion": "63",
+          "marketingVersion": "0.1.0-alpha.14",
+          "date": "2026-12-15T19:12:00Z",
+          "localizedDescription": "Add AltSource, signed APK for Obtainium, new testflight build.\r\n\r\n**Full Changelog**: https://github.com/Sidpatchy/Starling/compare/0.1.0-alpha.13...0.1.0-alpha.14",
+          "downloadURL": "https://github.com/Sidpatchy/Starling/releases/download/0.1.0-alpha.14/Starling-0.1.0-alpha.14-ios-unsigned.ipa",
+          "size": 41806224,
+          "minOSVersion": "17.0"
+        }
+      ]
+    }
+  ],
+  "news": []
+}
