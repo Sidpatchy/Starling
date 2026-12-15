@@ -506,7 +506,7 @@ fun StarlingApp(
         if (repository.previewMode.value || !nodeController.isSupported) return@LaunchedEffect
         if (identityManager != null && identityManager.state.value !is ReticulumIdentityState.Available) return@LaunchedEffect
         nodeController.refreshState()
-        val savedConfig = liveChatRepository?.nodeConfig?.value ?: return@LaunchedEffect
+        val savedConfig = liveChatRepository?.nodeConfig?.value?.forController(nodeController) ?: return@LaunchedEffect
         if (savedConfig.mode != ReticulumRuntimeMode.EMBEDDED ||
             savedConfig.validationError(nodeController.supportsBleRNodes) != null
         ) {
@@ -574,7 +574,8 @@ fun StarlingApp(
             if (repository.previewMode.value) return@collect
 
             nodeController.refreshState()
-            val savedConfig = chat.nodeConfig.value?.takeIf { it.validationError(nodeController.supportsBleRNodes) == null }
+            val savedConfig = chat.nodeConfig.value?.forController(nodeController)
+                ?.takeIf { it.validationError(nodeController.supportsBleRNodes) == null }
             val canStartNode = identityManager == null || identityManager.state.value is ReticulumIdentityState.Available
             when (val state = nodeController.state.value) {
                 is ReticulumNodeState.Running -> {
@@ -2044,6 +2045,7 @@ private fun RoomSidebar(
             val onlineInterfaces = nodeState.onlineInterfaceCount
             when {
                 nodeState.sharedInstanceConnected -> "Shared RNS instance connected" to Color(0xFF48A868)
+                !nodeState.tcpStatusKnown -> "Reticulum running" to Muted
                 totalInterfaces == 0 -> "Reticulum running without interfaces" to Muted
                 onlineInterfaces > 0 -> "$onlineInterfaces of $totalInterfaces interfaces online" to Color(0xFF48A868)
                 else -> "Waiting for an interface" to Color(0xFFE1A448)
@@ -2368,6 +2370,7 @@ private fun NetworkStatusDialog(
     val nodeStatus = when (val state = nodeState) {
         is ReticulumNodeState.Running -> when {
             state.sharedInstanceConnected -> "Attached to an existing shared instance."
+            !state.tcpStatusKnown -> state.tcpConfigurationSummary()
             else -> {
                 val online = state.onlineInterfaceCount
                 val total = state.configuredInterfaceCount

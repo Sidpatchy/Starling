@@ -12,6 +12,14 @@ import java.nio.file.attribute.PosixFilePermissions
 class DesktopChatStateStore : ChatStateStore {
     private val statePath = appDataDirectory().resolve("chat-state-v1.txt")
 
+    internal fun identityDirectory(): String {
+        val directory = statePath.parent.resolve("reticulum")
+        Files.createDirectories(directory)
+        securePosixPermissions(statePath.parent, DIRECTORY_PERMISSIONS)
+        securePosixPermissions(directory, DIRECTORY_PERMISSIONS)
+        return directory.toString()
+    }
+
     @Synchronized
     override fun read(): String? = runCatching {
         securePosixPermissions(statePath.parent, DIRECTORY_PERMISSIONS)

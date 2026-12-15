@@ -100,6 +100,23 @@ class NetworkDiagnosticsTest {
     }
 
     @Test
+    fun sdk_preserves_inactive_settings_and_unknown_status_does_not_force_restarts() {
+        val config = ReticulumNodeConfig(tcpPeers = listOf(tcpPeer), rnodeInterfaces = listOf(rnodeRadio), blePeeringEnabled = true)
+        val node = UnsupportedReticulumNodeController("TCP-only configuration test")
+        assertEquals(ReticulumNodeConfig(tcpPeers = listOf(tcpPeer)), config.forController(node))
+        assertEquals(listOf(rnodeRadio), config.rnodeInterfaces)
+        assertTrue(config.blePeeringEnabled)
+        val running = runningNode(tcpPeers = listOf(tcpPeer)).copy(tcpStatusKnown = false)
+        assertFalse(running.needsTcpRecovery())
+        val diagnostics = buildNetworkDiagnostics(
+            nodeState = running, rrcState = ReticulumConnectionState.Disconnected,
+            networks = emptyList(), activeHubNetworkId = null, localDeliveryAddress = null, previewMode = false,
+        )
+        assertFalse(diagnostics.tcpPeers.single().statusKnown)
+        assertTrue(diagnostics.interfaceSummary.orEmpty().contains("unavailable"))
+    }
+
+    @Test
     fun running_node_classifies_tcp_peers_online_and_retrying() {
         val diagnostics = buildNetworkDiagnostics(
             nodeState = runningNode(
@@ -295,14 +312,14 @@ class NetworkDiagnosticsTest {
         assertSame(DiagnosticsSeverity.Warning, starting.nodeSeverity)
 
         val preparing = buildNetworkDiagnostics(
-            nodeState = ReticulumNodeState.PreparingRuntime("Loading Python bridge"),
+            nodeState = ReticulumNodeState.PreparingRuntime("Loading LXMF-rs"),
             rrcState = ReticulumConnectionState.Disconnected,
             networks = listOf(hubNetwork),
             activeHubNetworkId = null,
             localDeliveryAddress = null,
             previewMode = false,
         )
-        assertEquals("Preparing runtime: Loading Python bridge", preparing.nodeLabel)
+        assertEquals("Preparing runtime: Loading LXMF-rs", preparing.nodeLabel)
         assertSame(DiagnosticsSeverity.Warning, preparing.nodeSeverity)
 
         val unavailable = buildNetworkDiagnostics(

@@ -131,6 +131,8 @@ sealed interface ReticulumNodeState {
         val blePeerCount: Int = 0,
         /** Bluetooth peering is waiting for the device's Bluetooth to be turned on. */
         val blePeeringBluetoothOff: Boolean = false,
+        /** The embedded SDK doesn't currently report individual socket transitions. */
+        val tcpStatusKnown: Boolean = true,
     ) : ReticulumNodeState {
         val tcpInterfaceOnline: Boolean get() = onlineTcpPeerIds.isNotEmpty()
         val rnodeInterfaceOnline: Boolean get() = onlineRNodePorts.isNotEmpty()
@@ -146,8 +148,20 @@ sealed interface ReticulumNodeState {
     data class Unavailable(val reason: String) : ReticulumNodeState
 }
 
+internal fun ReticulumNodeState.Running.tcpConfigurationSummary(): String {
+    val peers = if (tcpPeers.size == 1) "1 TCP peer" else "${tcpPeers.size} TCP peers"
+    return "Running with $peers configured. Peer status unavailable."
+}
+
+/** Leave inactive settings on disk when starting a node with fewer interface capabilities. */
+internal fun ReticulumNodeConfig.forController(controller: ReticulumNodeController) = copy(
+    rnodeInterfaces = if (controller.supportsRNodeInterfaces) rnodeInterfaces else emptyList(),
+    blePeeringEnabled = controller.supportsBlePeering && blePeeringEnabled,
+)
+
 /** Only the interfaces on the currently running node can indicate a lost TCP connection. */
 internal fun ReticulumNodeState.Running.needsTcpRecovery(): Boolean {
+    if (!tcpStatusKnown) return false
     val wifiRadios = rnodeInterfaces.filter { rnodeConnectionType(it.port) == RNodeConnectionType.WIFI }
     return (tcpPeers.isNotEmpty() || wifiRadios.isNotEmpty()) &&
         onlineTcpPeerIds.isEmpty() && wifiRadios.none { it.id in onlineRNodePorts }
@@ -268,14 +282,7 @@ sealed interface ReticulumEvent {
     ) : ReticulumEvent
 }
 
-/**
- * Chat-protocol seam for RRC and LXMF. Node lifecycle and underlay interface
- * management are handled separately by [ReticulumNodeController]; platform
- * implementations own runtime communication while common code stays independent of
- * platform and Python APIs.
- *
- * RRC room traffic and LXMF direct delivery are implemented by platform adapters.
- */
+/** RRC and LXMF chat operations, independent of the [ReticulumNodeController] lifecycle. */
 interface ReticulumTransport {
     val state: StateFlow<ReticulumConnectionState>
     val nodeReady: StateFlow<Boolean>

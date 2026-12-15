@@ -142,7 +142,7 @@ class ChatStateCodecTest {
 
         assertEquals(config.copy(existingInstanceRpcKeyHex = null), ChatStateCodec.decode(encoded)?.nodeConfig)
         assertFalse(encoded.contains(rpcKey))
-        assertFalse(encoded.contains(encodeBridgeBase64(rpcKey)))
+        assertFalse(encoded.contains(Base64TextCodec.encode(rpcKey)))
     }
 
     @Test

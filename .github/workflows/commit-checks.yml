@@ -12,8 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  python-tests:
-    name: Python bridge tests
+  workflow-tests:
+    name: Workflow script tests
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -24,16 +24,8 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Test Python bridges
-        env:
-          PYTHONPATH: composeApp/src/main/python
-        run: python -m unittest discover -s composeApp/src/test/python -v
-
       - name: Test workflow scripts
         run: python -m unittest discover -s .github/scripts -p 'test_*.py' -v
-
-      - name: Test Android dependency patch
-        run: python -m unittest discover -s packaging/android -v
 
   desktop-tests:
     name: Kotlin desktop tests
@@ -46,7 +38,11 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: |
+            21
+            25
+
+      - uses: ./.github/actions/setup-lxmf
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6

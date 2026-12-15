@@ -42,6 +42,7 @@ data class TcpPeerDiagnostics(
     val host: String,
     val port: Int,
     val online: Boolean,
+    val statusKnown: Boolean = true,
 ) {
     val label: String = "$host:$port"
 }
@@ -148,7 +149,7 @@ fun buildNetworkDiagnostics(
             val rnodeTotal = state.rnodeInterfaces.size
             val parts = mutableListOf<String>()
             if (tcpTotal > 0) {
-                parts.add("$tcpOnline of $tcpTotal TCP connections online")
+                parts.add(if (state.tcpStatusKnown) "$tcpOnline of $tcpTotal TCP connections online" else state.tcpConfigurationSummary())
             }
             if (rnodeTotal > 0) {
                 parts.add("$rnodeOnline of $rnodeTotal RNode radios online")
@@ -166,7 +167,7 @@ fun buildNetworkDiagnostics(
                 DiagnosticsSeverity.OK,
                 interfaceSummary = summary,
                 tcpPeers = state.tcpPeers.map { peer ->
-                    TcpPeerDiagnostics(peer.host, peer.port, peer.id in state.onlineTcpPeerIds)
+                    TcpPeerDiagnostics(peer.host, peer.port, peer.id in state.onlineTcpPeerIds, state.tcpStatusKnown)
                 },
                 rnodeRadios = state.rnodeInterfaces.map { radio ->
                     RNodeRadioDiagnostics(
@@ -302,7 +303,7 @@ internal fun NetworkDiagnosticsDialog(
                     diagnostics.tcpPeers.forEach { peer ->
                         PeerRow(
                             label = peer.label,
-                            online = peer.online,
+                            online = peer.online.takeIf { peer.statusKnown },
                             color = palette,
                         )
                     }
@@ -416,18 +417,26 @@ private fun StatusRow(label: String, severity: DiagnosticsSeverity, color: Starl
 }
 
 @Composable
-private fun PeerRow(label: String, online: Boolean, color: StarlingPalette) {
+private fun PeerRow(label: String, online: Boolean?, color: StarlingPalette) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(8.dp).clip(CircleShape).background(if (online) ConnectedGreen else FailedRed),
+            Modifier.size(8.dp).clip(CircleShape).background(when (online) {
+                null -> color.muted
+                true -> ConnectedGreen
+                false -> FailedRed
+            }),
         )
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(label, color = color.ink, fontSize = 12.sp)
-            Text(if (online) "Online" else "Not responding", color = color.muted, fontSize = 10.sp)
+            Text(when (online) {
+                null -> "Status unavailable"
+                true -> "Online"
+                false -> "Not responding"
+            }, color = color.muted, fontSize = 10.sp)
         }
     }
 }

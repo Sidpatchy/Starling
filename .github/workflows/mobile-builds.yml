@@ -54,20 +54,25 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: |
+            21
+            25
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
+      - uses: ./.github/actions/setup-lxmf
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: platform-tools platforms;android-37.0 build-tools;37.0.0
+          packages: platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;28.2.13676358
+
+      - name: Set up Android Rust targets
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
 
       - name: Build release APK
         run: ./gradlew --no-daemon "-PstarlingVersion=${{ needs.resolve-version.outputs.app_version }}" "-PstarlingVersionCode=${{ needs.resolve-version.outputs.android_code }}" :androidApp:assembleRelease
@@ -76,6 +81,10 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifacts
+          for abi in arm64-v8a x86_64; do
+            unzip -Z1 androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk | grep -Fx "lib/$abi/liblxmf_kotlin.so"
+            unzip -Z1 androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk | grep -Fx "lib/$abi/libjnidispatch.so"
+          done
           cp androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk \
             "artifacts/Starling-${{ needs.resolve-version.outputs.artifact_version }}-android-unsigned.apk"
 
@@ -98,17 +107,13 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: |
+            21
+            25
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-
-      - name: Set up Rust for iOS cryptography
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: ./.github/actions/setup-lxmf
+      - name: Set up iOS Rust targets
+        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -124,36 +129,14 @@ jobs:
           echo "sdk=$(xcrun --sdk iphoneos --show-sdk-version)" >> "$GITHUB_OUTPUT"
           echo "rust=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
-      - name: Restore embedded Python runtime cache
-        id: ios-python-cache
-        uses: actions/cache/restore@v5
-        with:
-          path: |
-            iosApp/Vendor/Python.xcframework
-            iosApp/Sources/Starling/PythonModules/ios-device
-            iosApp/Sources/Starling/PythonModules/ios-simulator
-          key: ios-python-v1-${{ runner.os }}-${{ runner.arch }}-xcode${{ steps.ios-toolchain.outputs.xcode }}-sdk${{ steps.ios-toolchain.outputs.sdk }}-rust${{ steps.ios-toolchain.outputs.rust }}-py313-${{ hashFiles('packaging/ios/prepare-python-runtime.sh', 'packaging/ios/build-ios-cryptography-wheels.sh', 'packaging/ios/patch-cryptography-ios-build.py', 'packaging/ios/prepare-pyo3-cross-lib.py', 'packaging/ios/test-embedded-python.py', 'composeApp/src/main/python/**', 'licenses/**') }}
-
-      - name: Prepare embedded iOS Python runtime
-        if: steps.ios-python-cache.outputs.cache-hit != 'true'
-        run: bash packaging/ios/prepare-python-runtime.sh
-
-      - name: Save embedded Python runtime cache
-        if: steps.ios-python-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: |
-            iosApp/Vendor/Python.xcframework
-            iosApp/Sources/Starling/PythonModules/ios-device
-            iosApp/Sources/Starling/PythonModules/ios-simulator
-          key: ${{ steps.ios-python-cache.outputs.cache-primary-key }}
+          echo "lxmf=$(git -C vendor/LXMF-rs rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Restore release Compose framework cache
         id: ios-compose-cache
         uses: actions/cache/restore@v5
         with:
           path: composeApp/build/XCFrameworks/release/composeApp.xcframework
-          key: ios-compose-release-v1-${{ runner.os }}-${{ runner.arch }}-xcode${{ steps.ios-toolchain.outputs.xcode }}-sdk${{ steps.ios-toolchain.outputs.sdk }}-${{ hashFiles('composeApp/src/commonMain/**', 'composeApp/src/iosMain/**', 'composeApp/build.gradle.kts', 'build.gradle.kts', 'settings.gradle.kts', 'gradle/libs.versions.toml', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          key: ios-compose-release-v2-${{ runner.os }}-${{ runner.arch }}-xcode${{ steps.ios-toolchain.outputs.xcode }}-sdk${{ steps.ios-toolchain.outputs.sdk }}-rust${{ steps.ios-toolchain.outputs.rust }}-${{ steps.ios-toolchain.outputs.lxmf }}-${{ hashFiles('composeApp/src/commonMain/**', 'composeApp/src/iosMain/**', 'composeApp/build.gradle.kts', 'build.gradle.kts', 'settings.gradle.kts', 'gradle/libs.versions.toml', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
 
       - name: Build release Compose iOS framework
         if: steps.ios-compose-cache.outputs.cache-hit != 'true'
@@ -217,7 +200,7 @@ jobs:
               ;;
           esac
 
-      - name: Package unsigned IPA with embedded Python
+      - name: Package unsigned IPA
         shell: bash
         run: |
           product_directory="$RUNNER_TEMP/StarlingDerivedData/Build/Products/Release-iphoneos"
@@ -227,23 +210,9 @@ jobs:
             exit 1
           fi
           mkdir -p artifacts
-          bash packaging/ios/package-python-app.sh \
+          bash packaging/ios/package-app.sh \
             "$app_path" \
             "artifacts/Starling-${{ needs.resolve-version.outputs.artifact_version }}-ios-unsigned.ipa"
-
-      - name: Verify OpenSSL privacy manifests in IPA
-        shell: bash
-        run: |
-          ipa_path="artifacts/Starling-${{ needs.resolve-version.outputs.artifact_version }}-ios-unsigned.ipa"
-          temp_directory="$(mktemp -d)"
-          trap 'rm -rf "$temp_directory"' EXIT
-          ditto -x -k "$ipa_path" "$temp_directory"
-          app_path="$(find "$temp_directory/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
-          if [[ -z "$app_path" ]]; then
-            echo "The packaged IPA does not contain a Payload/*.app bundle." >&2
-            exit 1
-          fi
-          python3 packaging/ios/ensure_openssl_privacy_manifests.py --check "$app_path"
 
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v7
