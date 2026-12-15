@@ -285,28 +285,63 @@ jobs:
             "$ipa_path" \
             "$RUNNER_TEMP/Starling-${{ needs.resolve-version.outputs.artifact_version }}-ios-signed.ipa"
 
-  publish-release-assets:
-    name: Attach mobile builds to release
+  publish-android:
+    name: Sign and publish Android APK
     if: github.event_name == 'release'
-    needs: [resolve-version, android-apk, ios-ipa]
+    needs: [resolve-version, android-apk]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Android build tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: build-tools;37.0.0
+
       - name: Download unsigned APK
         uses: actions/download-artifact@v7
         with:
           name: starling-android-unsigned-apk-${{ needs.resolve-version.outputs.artifact_version }}
           path: release-assets
 
+      - name: Sign and verify release APK
+        env:
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          bash packaging/android/sign-release-apk.sh \
+            "release-assets/Starling-$GITHUB_REF_NAME-android-unsigned.apk" \
+            "release-assets/Starling-$GITHUB_REF_NAME-android.apk"
+
+      - name: Attach signed APK to GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$GITHUB_REF_NAME" "release-assets/Starling-$GITHUB_REF_NAME-android.apk" --clobber
+
+  publish-ios:
+    name: Attach iOS build to release
+    if: github.event_name == 'release'
+    needs: [resolve-version, ios-ipa]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
       - name: Download unsigned IPA
         uses: actions/download-artifact@v7
         with:
           name: starling-ios-unsigned-ipa-${{ needs.resolve-version.outputs.artifact_version }}
           path: release-assets
 
-      - name: Attach builds to GitHub release
+      - name: Attach unsigned IPA to GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
+        run: gh release upload "$GITHUB_REF_NAME" "release-assets/Starling-$GITHUB_REF_NAME-ios-unsigned.ipa" --clobber
