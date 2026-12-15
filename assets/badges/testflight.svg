@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="50" viewBox="0 0 168 50" role="img" aria-labelledby="title">
+  <title id="title">Join the iOS beta on TestFlight</title>
+  <rect x=".5" y=".5" width="167" height="49" rx="9" fill="#151923" stroke="#525968"/>
+  <g transform="translate(25 25)" fill="#72c2ff">
+    <circle r="15" fill="none" stroke="#72c2ff" stroke-opacity=".45" stroke-width="1.5"/>
+    <circle r="3"/>
+    <path id="blade" d="M-1.8-4.5C-3-8-2-14 1-14S5-8 1.8-4.5Z"/>
+    <use href="#blade" transform="rotate(120)"/>
+    <use href="#blade" transform="rotate(240)"/>
+  </g>
+  <g font-family="system-ui, sans-serif" fill="#fff">
+    <text x="50" y="19" font-size="11" fill="#cbd2df">Join the iOS beta</text>
+    <text x="49" y="38" font-size="18" font-weight="600">TestFlight</text>
+  </g>
+</svg>

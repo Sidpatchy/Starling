@@ -201,6 +201,9 @@ jobs:
           esac
 
       - name: Package unsigned IPA
+        env:
+          IOS_MARKETING_VERSION: ${{ needs.resolve-version.outputs.package_version }}
+          IOS_BUILD_NUMBER: ${{ github.run_number }}
         shell: bash
         run: |
           product_directory="$RUNNER_TEMP/StarlingDerivedData/Build/Products/Release-iphoneos"
@@ -209,6 +212,9 @@ jobs:
             echo "Xcode did not produce an iOS app" >&2
             exit 1
           fi
+          # Sideloaders read these values from the unsigned IPA, before TestFlight signing.
+          plutil -replace CFBundleShortVersionString -string "$IOS_MARKETING_VERSION" "$app_path/Info.plist"
+          plutil -replace CFBundleVersion -string "$IOS_BUILD_NUMBER" "$app_path/Info.plist"
           mkdir -p artifacts
           bash packaging/ios/package-app.sh \
             "$app_path" \
@@ -254,28 +260,72 @@ jobs:
             "$ipa_path" \
             "$RUNNER_TEMP/Starling-${{ needs.resolve-version.outputs.artifact_version }}-ios-signed.ipa"
 
-  publish-release-assets:
-    name: Attach mobile builds to release
+  publish-android:
+    name: Sign and publish Android APK
     if: github.event_name == 'release'
-    needs: [resolve-version, android-apk, ios-ipa]
+    needs: [resolve-version, android-apk]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Android build tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: build-tools;37.0.0
+
       - name: Download unsigned APK
         uses: actions/download-artifact@v7
         with:
           name: starling-android-unsigned-apk-${{ needs.resolve-version.outputs.artifact_version }}
           path: release-assets
 
+      - name: Sign and verify release APK
+        env:
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          bash packaging/android/sign-release-apk.sh \
+            "release-assets/Starling-$GITHUB_REF_NAME-android-unsigned.apk" \
+            "release-assets/Starling-$GITHUB_REF_NAME-android.apk"
+
+      - name: Attach signed APK to GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$GITHUB_REF_NAME" "release-assets/Starling-$GITHUB_REF_NAME-android.apk" --clobber
+
+  publish-ios:
+    name: Attach iOS build to release
+    if: github.event_name == 'release'
+    needs: [resolve-version, ios-ipa]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
       - name: Download unsigned IPA
         uses: actions/download-artifact@v7
         with:
           name: starling-ios-unsigned-ipa-${{ needs.resolve-version.outputs.artifact_version }}
           path: release-assets
 
-      - name: Attach builds to GitHub release
+      - name: Attach unsigned IPA to GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
+        run: gh release upload "$GITHUB_REF_NAME" "release-assets/Starling-$GITHUB_REF_NAME-ios-unsigned.ipa" --clobber
+
+  publish-altstore:
+    if: github.event_name == 'release'
+    needs: publish-ios
+    permissions:
+      contents: write
+    uses: ./.github/workflows/altstore.yml
+    with:
+      tag: ${{ github.ref_name }}
