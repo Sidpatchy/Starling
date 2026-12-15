@@ -7,6 +7,21 @@ and Compose Multiplatform. Android, desktop, and iOS share the same UI.
 
 [Join the iOS beta on TestFlight](https://testflight.apple.com/join/qf51WfDA)
 
+## Screenshots
+
+Starling’s desktop and mobile layouts in Local Preview.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-dark.png">
+  <img src="assets/screenshots/desktop-light.png" alt="Desktop chat in #reticulum with the channel list on the left and room members on the right.">
+</picture>
+
+<p align="center">
+  <img src="assets/screenshots/mobile-navigation.png" width="32%" alt="Mobile navigation drawer showing networks and channels.">
+  <img src="assets/screenshots/mobile-channel.png" width="32%" alt="The #general channel in light mode with a compact, IRC-style transcript.">
+  <img src="assets/screenshots/mobile-dm.png" width="32%" alt="Direct messages with juniper in dark mode with chat bubbles.">
+</p>
+
 ## Philosophy
 A decentralized communications network should not depend on the continued goodwill of any individual, including its original author.
 
