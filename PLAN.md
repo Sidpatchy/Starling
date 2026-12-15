@@ -14,7 +14,7 @@
 - Keep an Identity entry at the bottom of the network/channel pane for the local Reticulum identity, LXMF address, and connection status, next to a separate gear entry for Settings. Hub rows use green/amber/red status dots and support long-press/right-click detail views.
 - Keep a no-setup, isolated local preview mode for demonstrating the UI. Persist its on/off choice; while active, expose only sample/local demo data, hide live network and identity details, and disconnect live transports. Preview users can add local networks, channels, contacts, and sample DM activity without implying a live Reticulum connection.
 - Require explicit creation or import of a chat identity rather than generating one on first launch. Keep create/import/export/delete controls in Identity for now; a welcome screen is a later task. Use standard Reticulum private-key backups with clear warnings and confirmation for replacement, export, and deletion.
-- In connected mode, prefer an app-managed embedded Reticulum node for the simplest setup and predictable lifecycle. Offer connection to an existing local RNS shared instance as an advanced alternative, not the default.
+- In connected mode, run an app-managed embedded LXMF-rs node for predictable identity and connection ownership.
 - Restore a valid saved embedded-node configuration at app launch when Local preview is off, then reconnect to the saved preferred hub. Keep preview mode isolated and avoid silently persisting shared-instance RPC secrets.
 - Keep the default room timeline IRC/Discord-like and line-oriented rather than using iMessage-style chat bubbles; support IRC-style actions such as `/me` and basic inline Markdown (bold, italic, underline, strikethrough, and code). A bubble-based presentation can be an optional mode later.
 - Offer System, Light (One Light), and Dark (One Dark) color themes, plus an optional bubble-message presentation.
@@ -28,9 +28,9 @@
 
 ## Protocol direction
 
-- Start with IP connectivity, initially an outbound TCP client to a user-selected Reticulum peer/gateway; keep transport-node routing disabled by default. Desktop now also has an initial serial RNode interface path; physical radio validation and Android/iOS hardware adapters remain open. Evaluate local `AutoInterface` discovery as a separate convenience path.
+- Start with outbound TCP clients to user-selected Reticulum peers/gateways; keep transport-node routing disabled. Evaluate radio interfaces and local discovery as SDK capabilities become available.
 - Treat Bluetooth as a later interface project, not an assumed built-in phone-to-phone mesh. First investigate BLE connectivity to supported RNode hardware (BLE is the device link; LoRa or another radio is the over-the-air mesh), then assess custom BLE packet interfaces and their Android/iOS interoperability constraints.
-- Preserve an advanced option to connect Starling to an already-running Reticulum instance, while keeping the default embedded-node path behind the same shared transport boundary.
+- Evaluate daemon sessions once they expose application Links and identity management through the shared SDK.
 - Start with RRC (Reticulum Relay Chat) for core room messaging.
 - Keep the baseline chat protocol usable without optional enhancements.
 - Design an optional, negotiated capability/extension for peer-provided room history.
@@ -49,9 +49,9 @@
 ## Suggested first milestones
 
 1. Validate the experimental Android embedded node against a real RNS TCP peer, including service lifecycle, reconnects, and identity/config storage.
-2. Validate the pinned CPython/Python-Apple-support packaging and runtime lifecycle on iOS; retain a typed advanced option for an existing local shared instance.
-3. Verify RRC's current protocol behavior and interoperability expectations, then implement platform `ReticulumTransport` adapters for RRC hub/room events and sending messages; keep Compose behind the shared repository boundary.
+2. Validate the pinned SDK’s static linkage and runtime lifecycle on iOS.
+3. Verify RRC interoperability with a live hub through the shared `ReticulumTransport` adapter.
 4. Define the smallest useful history capability: negotiation, bounded request/response, message identifiers, timestamps, and retention controls.
 5. Prototype shared Kotlin UI/core and Reticulum connectivity on Android and desktop.
-6. Validate the embedded CPython/RNS runtime, IFAC, RRC, and LXMF on a physical iPhone; then investigate whether a web target is practical later.
+6. Validate LXMF-rs, IFAC and RRC on a physical iPhone; then investigate whether a web target is practical later.
 7. Build a minimal chat experience before broadening protocol features.
