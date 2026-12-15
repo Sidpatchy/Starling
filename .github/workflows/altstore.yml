@@ -1,0 +1,53 @@
+name: Publish AltStore source
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag with an unsigned iOS IPA
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: starling-altstore-source
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch published IPA and release metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view --json tagName,publishedAt,body,assets -- "$TAG" > "$RUNNER_TEMP/release.json"
+          gh release download --pattern '*-ios-unsigned.ipa' --dir "$RUNNER_TEMP/ipa" -- "$TAG"
+
+      - name: Update source on the altstore branch
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          source_dir="$RUNNER_TEMP/altstore"
+          if [[ -n "$(git ls-remote --heads origin refs/heads/altstore)" ]]; then
+            git fetch --depth=1 origin refs/heads/altstore
+            git worktree add -b altstore "$source_dir" FETCH_HEAD
+          else
+            git worktree add --orphan -b altstore "$source_dir"
+          fi
+          python3 .github/scripts/altstore.py "$RUNNER_TEMP/ipa" "$source_dir/source.json" < "$RUNNER_TEMP/release.json"
+          git -C "$source_dir" add source.json
+          if ! git -C "$source_dir" diff --cached --quiet; then
+            git -C "$source_dir" -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "chore(altstore): publish Starling $TAG"
+            git push origin refs/heads/altstore
+          fi
