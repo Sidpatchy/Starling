@@ -5,13 +5,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIViewController
 
 /** iOS host for the shared preview and live RNS/RRC/LXMF repository. */
-fun MainViewController(runtime: IosPythonRuntime, documents: IosIdentityDocuments): UIViewController = ComposeUIViewController {
+fun MainViewController(dataDirectory: String, documents: IosIdentityDocuments): UIViewController = ComposeUIViewController {
     val foregroundEvents = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     DisposableEffect(Unit) {
         val observer = NSNotificationCenter.defaultCenter.addObserverForName(
@@ -23,22 +26,25 @@ fun MainViewController(runtime: IosPythonRuntime, documents: IosIdentityDocument
         }
         onDispose { NSNotificationCenter.defaultCenter.removeObserver(observer) }
     }
-    val nodeController = remember(runtime) { IosReticulumNodeController(runtime) }
-    val transport = remember(nodeController) { IosReticulumTransport(nodeController) }
-    val repository = remember(transport) {
+    val nodeController = remember(dataDirectory) { SdkReticulumNode("$dataDirectory/reticulum") }
+    val repository = remember(nodeController) {
         ReticulumChatRepository(
             preview = LocalPreviewChatRepository(),
-            transport = transport,
-            stateStore = IosChatStateStore(runtime.dataDirectory),
+            transport = nodeController.transport,
+            stateStore = IosChatStateStore(dataDirectory),
         )
     }
-    val identityManager = remember(runtime, documents) {
+    DisposableEffect(repository) {
+        onDispose {
+            CoroutineScope(Dispatchers.Default).launch {
+                nodeController.close()
+                repository.close()
+            }
+        }
+    }
+    val identityManager = remember(nodeController, documents) {
         ReticulumIdentityManager(
-            store = ReticulumIdentityStore { command ->
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    runtime.invoke("IDENTITY\t${encodeBridgeBase64("${runtime.dataDirectory}/reticulum")}\t${encodeBridgeBase64(command)}")
-                }
-            },
+            store = nodeController.identityStore,
             files = IosIdentityFiles(documents),
             nodeController = nodeController,
             onIdentityChanged = { repository.updateManagedIdentity(it?.hash) },

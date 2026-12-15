@@ -1,0 +1,4 @@
+[submodule "vendor/LXMF-rs"]
+	path = vendor/LXMF-rs
+	url = https://github.com/Sidpatchy/LXMF-rs.git
+	branch = feat/kotlin-multiplatform-sdk

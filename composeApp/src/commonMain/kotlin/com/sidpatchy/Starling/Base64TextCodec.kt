@@ -2,15 +2,14 @@ package com.sidpatchy.Starling
 
 import kotlin.io.encoding.Base64
 
-/** UTF-8 fields shared by the chat-state format and private Python bridge. */
+/** UTF-8 fields in the chat-state format. */
 internal object Base64TextCodec {
     private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
     fun encode(value: String): String = Base64.encode(value.encodeToByteArray())
 
-    // Preserve legacy padding handling. Bridge fields also skip non-alphabet characters;
-    // persisted fields instead reject them by returning an empty string.
-    fun decode(value: String, ignoreInvalidCharacters: Boolean = false): String {
+    // Preserve legacy padding handling and reject invalid persisted fields.
+    fun decode(value: String): String {
         val bytes = ByteArray(value.length * 3 / 4)
         var outputIndex = 0
         var buffer = 0
@@ -18,10 +17,7 @@ internal object Base64TextCodec {
         for (character in value) {
             if (character == '=') break
             val digit = ALPHABET.indexOf(character)
-            if (digit < 0) {
-                if (ignoreInvalidCharacters) continue
-                return ""
-            }
+            if (digit < 0) return ""
             buffer = (buffer shl 6) or digit
             bits += 6
             if (bits >= 8) {

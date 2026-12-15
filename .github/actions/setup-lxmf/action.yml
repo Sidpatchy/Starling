@@ -1,0 +1,12 @@
+name: Set up LXMF-rs
+description: Check out the pinned Kotlin SDK and prepare its native build tools
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: git submodule update --init vendor/LXMF-rs
+    - uses: dtolnay/rust-toolchain@stable
+    - shell: bash
+      run: |
+        cargo install gobley-uniffi-bindgen --version 0.3.7 --locked
+        echo "ORG_GRADLE_PROJECT_releaseHost=true" >> "$GITHUB_ENV"

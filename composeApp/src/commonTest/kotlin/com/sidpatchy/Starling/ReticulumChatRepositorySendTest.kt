@@ -14,8 +14,7 @@ import kotlin.test.assertTrue
 /**
  * Covers the client-side RRC send queue: messages typed while the hub is not
  * reachable are kept instead of dropped and flushed once the connection is
- * established. Mirrors the server-side queueing already verified in
- * [test_rrc.py].
+ * established. [RrcSessionTest] covers the subsequent wait for JOINED.
  */
 class ReticulumChatRepositorySendTest {
 

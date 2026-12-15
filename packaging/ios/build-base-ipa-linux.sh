@@ -20,14 +20,6 @@ esac
   echo "This helper stages the xcross device framework for an xtool build on Linux." >&2
   exit 1
 }
-[[ -f "$ROOT/iosApp/Vendor/Python.xcframework/ios-arm64/Python.framework/Python" ]] || {
-  echo "Python.xcframework device framework missing; run packaging/ios/prepare-python-runtime.sh first." >&2
-  exit 1
-}
-[[ -d "$ROOT/iosApp/Sources/Starling/PythonModules/ios-device" ]] || {
-  echo "Device Python modules missing; run packaging/ios/prepare-python-runtime.sh first." >&2
-  exit 1
-}
 command -v xtool >/dev/null 2>&1 || { echo "xtool is required on PATH." >&2; exit 1; }
 
 XCFRAMEWORK="$ROOT/composeApp/build/XCFrameworks/$CONFIGURATION/ComposeApp.xcframework"
