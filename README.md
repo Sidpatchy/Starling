@@ -5,7 +5,13 @@ and Compose Multiplatform. Android, desktop, and iOS share the same UI.
 
 **Not yet ready for production use.**
 
-[Join the iOS beta on TestFlight](https://testflight.apple.com/join/qf51WfDA)
+[![Join the iOS beta on TestFlight](assets/badges/testflight.svg)][testflight]
+[![Add Starling’s iOS source via AltDirect](assets/badges/altdirect.svg)][altdirect]
+[![Get Starling for Android with Obtainium](assets/badges/obtainium.svg)][obtainium]
+
+[testflight]: https://testflight.apple.com/join/qf51WfDA
+[altdirect]: https://altdirect.app/?url=https://raw.githubusercontent.com/Sidpatchy/Starling/altstore/source.json
+[obtainium]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22:%22com.sidpatchy.Starling%22%2C%22url%22:%22https://github.com/Sidpatchy/Starling%22%2C%22author%22:%22Sidpatchy%22%2C%22name%22:%22Starling%22%2C%22additionalSettings%22:%22%7B%5C%22includePrereleases%5C%22:true%2C%5C%22fallbackToOlderReleases%5C%22:true%2C%5C%22apkFilterRegEx%5C%22:%5C%22-android%5B.%5Dapk%24%5C%22%7D%22%7D
 
 ## Screenshots
 
