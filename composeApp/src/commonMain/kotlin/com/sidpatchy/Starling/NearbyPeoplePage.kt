@@ -120,7 +120,7 @@ internal fun NearbyPeoplePage(
         if (previewMode) PreviewNotice("Sample people. Nothing here was heard on a real network.")
         if (!sectionsVisible) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
-                NearbyHint("Reticulum isn’t running. Start it from Identity or Settings to hear who’s around.")
+                NearbyHint("Start Reticulum from Settings to announce your delivery address.")
             }
         } else {
             // Sample people include Bluetooth ones on every platform.
@@ -164,11 +164,12 @@ internal fun NearbyPeoplePage(
                         },
                     )
                 }
-                if (listing.network.isEmpty()) {
-                    item(key = "network-empty") {
-                        NearbyHint("No one has announced on your networks yet. People appear here when they come online.")
+                if (!previewMode) {
+                    item(key = "network-discovery") {
+                        NearbyHint("LXMF-rs can announce your address, but live discovery is unavailable. Only previously saved people appear here.")
                     }
-                } else {
+                }
+                if (listing.network.isNotEmpty()) {
                     items(listing.network, key = { it.peer.address }) { row ->
                         NearbyPeerRow(row, nowMillis, onAdd = { onAdd(row) }, onDetails = { onDetails(row) })
                     }

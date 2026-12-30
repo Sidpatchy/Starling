@@ -16,9 +16,8 @@ trap 'rm -rf "$TEMP_DIR"' EXIT
 mkdir -p "$TEMP_DIR/Payload"
 APP_PATH="$TEMP_DIR/Payload/$(basename "$INPUT_APP")"
 ditto "$INPUT_APP" "$APP_PATH"
-bash "$ROOT/packaging/ios/install-python-runtime-into-app.sh" "$APP_PATH"
 
 mkdir -p "$(dirname "$OUTPUT_IPA")"
 rm -f "$OUTPUT_IPA"
 ditto -c -k --sequesterRsrc --keepParent "$TEMP_DIR/Payload" "$OUTPUT_IPA"
-echo "Packaged unsigned iOS app with embedded Python runtime: $OUTPUT_IPA"
+echo "Packaged unsigned iOS app: $OUTPUT_IPA"

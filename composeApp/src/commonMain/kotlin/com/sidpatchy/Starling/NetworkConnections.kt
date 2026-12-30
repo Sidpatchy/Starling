@@ -55,6 +55,7 @@ internal fun List<ReticulumTcpPeer>.withoutEmptyDefaultTcpPeer(): List<Reticulum
 
 internal enum class NetworkConnectionStatus(val label: String) {
     ONLINE("Online"),
+    CONFIGURED("Status unavailable"),
     RETRYING("Retrying"),
     SAVED("Saved for next start"),
 }
@@ -108,7 +109,8 @@ internal fun RunningConnectionList(
     val activePeers = running.tcpPeers.mapTo(mutableSetOf()) { it.id }
     val activeRadios = activeRNodeConnections(running, resolvedBleRNode)
     (savedPeers.filter { it.host.isNotBlank() } + running.tcpPeers).distinctBy { it.id }.forEach { peer ->
-        val status = networkConnectionStatus(peer.id, activePeers, running.onlineTcpPeerIds)
+        val status = if (!running.tcpStatusKnown && peer.id in activePeers) NetworkConnectionStatus.CONFIGURED
+            else networkConnectionStatus(peer.id, activePeers, running.onlineTcpPeerIds)
         ConnectionStatusRow(
             name = "${peer.host}:${peer.port}",
             type = NetworkConnectionKind.TCP.label,

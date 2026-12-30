@@ -9,15 +9,10 @@ finish-args:
   - --socket=wayland
   - --socket=x11 # Compose Desktop's AWT toolkit needs XWayland, even in a Wayland session.
   - --device=dri
-  - --device=all
 modules:
   - name: starling
     buildsystem: simple
-    build-options:
-      build-args:
-        - --share=network
     build-commands:
-      - python3 -m pip install --disable-pip-version-check --no-warn-script-location --target=/app/lib/starling-python rns==1.5.7 lxmf==1.2.0
       - install -d /app/opt/starling
       - cp -a Starling/. /app/opt/starling/
       - install -Dm755 starling.sh /app/bin/starling

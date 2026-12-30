@@ -253,7 +253,7 @@ internal fun IdentitySettingsContent(
             ) {
                 Text("Global nickname", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Used for your LXMF identity in direct messages and as the default nickname for RRC hubs.",
+                    "Default nickname for RRC hubs. LXMF announces share your delivery address without a nickname.",
                     color = Muted,
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
@@ -354,6 +354,7 @@ private fun reticulumNodeSummary(state: ReticulumNodeState): String = when (stat
     is ReticulumNodeState.Unavailable -> state.reason
     is ReticulumNodeState.Running -> when {
         state.sharedInstanceConnected -> "Attached to the existing local RNS shared instance."
+        !state.tcpStatusKnown -> state.tcpConfigurationSummary()
         else -> {
             val online = state.onlineInterfaceCount
             val total = state.configuredInterfaceCount

@@ -2,7 +2,6 @@ package com.sidpatchy.Starling
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
-import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -51,7 +50,8 @@ class ReticulumIdentityTest {
         val picked = KEY.copyOf()
         fixture.files.imported = picked
         assertTrue(fixture.manager.importIdentity())
-        assertEquals("IDENTITY_IMPORT\t${Base64.encode(KEY)}", fixture.commands.single())
+        assertEquals("IDENTITY_IMPORT", fixture.commands.single())
+        assertContentEquals(KEY, fixture.importedKey)
         assertTrue(picked.all { it == 0.toByte() })
         assertEquals(ReticulumIdentityState.Available(INFO), fixture.manager.state.value)
 
@@ -105,7 +105,7 @@ class ReticulumIdentityTest {
     @Test
     fun corruptOrFailedReadsNeverFallBackToCreation() = runTest {
         val fixture = Fixture()
-        fixture.response = "ERROR\t${encodeBridgeBase64("Saved identity is invalid")}"
+        fixture.readError = "Saved identity is invalid"
         assertFalse(fixture.manager.refresh())
         assertIs<ReticulumIdentityState.Failed>(fixture.manager.state.value)
         assertEquals(listOf("IDENTITY_STATUS"), fixture.commands)
@@ -116,15 +116,22 @@ class ReticulumIdentityTest {
         val commands = mutableListOf<String>()
         val node = IdentityTestNode()
         val files = IdentityTestFiles()
-        var response: String? = null
+        var readError: String? = null
+        var importedKey: ByteArray? = null
         var changedIdentity: ReticulumIdentityInfo? = null
-        val manager = ReticulumIdentityManager(ReticulumIdentityStore { command ->
-            commands += command
-            response ?: when (command.substringBefore('\t')) {
-                "IDENTITY_STATUS", "IDENTITY_DELETE" -> "IDENTITY_MISSING"
-                "IDENTITY_EXPORT" -> "IDENTITY_EXPORT\t${Base64.encode(KEY)}"
-                else -> "MANAGED_IDENTITY\t${INFO.hash}\t${INFO.deliveryAddress}"
+        val manager = ReticulumIdentityManager(object : ReticulumIdentityStore {
+            override suspend fun status(): ReticulumIdentityInfo? {
+                commands += "IDENTITY_STATUS"
+                readError?.let { error(it) }
+                return null
             }
+            override suspend fun save(imported: ByteArray?): ReticulumIdentityInfo {
+                commands += if (imported == null) "IDENTITY_CREATE" else "IDENTITY_IMPORT"
+                importedKey = imported?.copyOf()
+                return INFO
+            }
+            override suspend fun export() = KEY.copyOf()
+            override suspend fun delete() { commands += "IDENTITY_DELETE" }
         }, files, node, { changedIdentity = it })
     }
 

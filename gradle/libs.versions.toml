@@ -2,7 +2,6 @@
 agp = "9.2.1"
 composeMultiplatform = "1.12.1"
 kotlin = "2.4.20"
-chaquopy = "17.0.0"
 activityCompose = "1.13.0"
 androidxCore = "1.19.1"
 composeMaterial3 = "1.12.0-alpha03"
@@ -10,6 +9,8 @@ composeMaterialIcons = "1.7.3"
 coroutines = "1.11.0"
 
 [libraries]
+lxmf = { module = "org.freetakteam.lxmf:lxmf-kotlin-mobile-wrapper", version = "0.17.0" }
+okio = { module = "com.squareup.okio:okio", version = "3.17.0" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -27,4 +28,3 @@ android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
-chaquopy = { id = "com.chaquo.python", version.ref = "chaquopy" }

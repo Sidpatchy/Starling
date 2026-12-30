@@ -1,7 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 import org.gradle.api.tasks.JavaExec
-import org.gradle.language.jvm.tasks.ProcessResources
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -54,6 +53,8 @@ kotlin {
             implementation(libs.compose.ui)
             implementation(libs.compose.resources)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.lxmf)
+            implementation(libs.okio)
         }
 
         commonTest.dependencies {
@@ -86,6 +87,8 @@ compose.resources {
 compose.desktop {
     application {
         mainClass = "com.sidpatchy.Starling.MainKt"
+        // UniFFI registers native methods by name and JNA reads structure fields reflectively.
+        buildTypes.release.proguard.isEnabled.set(false)
 
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.Msi, TargetFormat.Dmg)
@@ -115,11 +118,5 @@ compose.desktop {
 tasks.withType<JavaExec>().configureEach {
     if (name == "run") {
         systemProperty("starling.forceGreeter", providers.gradleProperty("forceGreeter").orElse("false").get())
-    }
-}
-
-tasks.named<ProcessResources>("desktopProcessResources") {
-    from("src/main/python") {
-        into("python")
     }
 }

@@ -21,8 +21,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -53,7 +51,6 @@ import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -133,40 +130,6 @@ private fun <T> AppearancePicker(
                     fontSize = 13.sp,
                     fontWeight = if (selected == option) FontWeight.SemiBold else FontWeight.Normal,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RuntimeModeSelection(
-    selected: ReticulumRuntimeMode,
-    enabled: Boolean,
-    onDismissKeyboard: () -> Unit,
-    onSelect: (ReticulumRuntimeMode) -> Unit,
-) {
-    Column(Modifier.selectableGroup()) {
-        listOf(ReticulumRuntimeMode.EMBEDDED, ReticulumRuntimeMode.EXISTING_SHARED_INSTANCE).forEach { mode ->
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
-                    .selectable(selected = selected == mode, enabled = enabled, role = Role.RadioButton) {
-                        onDismissKeyboard()
-                        onSelect(mode)
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = selected == mode, onClick = null, enabled = enabled)
-                Column(Modifier.padding(vertical = 6.dp)) {
-                    Text(
-                        if (mode == ReticulumRuntimeMode.EMBEDDED) "Embedded Starling node" else "Existing local RNS instance",
-                        color = Ink,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    if (mode == ReticulumRuntimeMode.EXISTING_SHARED_INSTANCE) {
-                        Text("Advanced", color = Muted, fontSize = 10.sp)
-                    }
-                }
             }
         }
     }
@@ -317,7 +280,6 @@ internal fun SettingsPage(
         ),
     ) { mutableStateOf(nodeConfig?.rnodeInterfaces.orEmpty()) }
     var blePeeringEnabled by rememberSaveable { mutableStateOf(nodeConfig?.blePeeringEnabled ?: false) }
-    var existingRpcKey by remember { mutableStateOf("") }
     var selectedHubNetworkId by rememberSaveable { mutableStateOf(preferredHubNetworkId.orEmpty()) }
     var connectionInputError by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddConnection by rememberSaveable { mutableStateOf(false) }
@@ -344,15 +306,16 @@ internal fun SettingsPage(
                     ifacPassphrase = peer.ifacPassphrase?.takeIf { it.isNotBlank() },
                 )
             },
-            rnodeInterfaces = rnodeInterfaces.map { radio -> radio.copy(port = radio.port.trim()) },
+            rnodeInterfaces = if (supportsRNodeInterfaces) rnodeInterfaces.map { radio -> radio.copy(port = radio.port.trim()) } else emptyList(),
             blePeeringEnabled = supportsBlePeering && blePeeringEnabled,
         )
-        ReticulumRuntimeMode.EXISTING_SHARED_INSTANCE -> ReticulumNodeConfig(
-            mode = runtimeMode,
-            existingInstanceRpcKeyHex = existingRpcKey,
-        )
+        ReticulumRuntimeMode.EXISTING_SHARED_INSTANCE -> ReticulumNodeConfig(mode = runtimeMode)
     }
-    val nodeConfigValidationError = nodeConfigDraft.validationError(supportsBleRNodes)
+    val nodeConfigValidationError = when {
+        runtimeMode != ReticulumRuntimeMode.EMBEDDED -> "Shared RNS instances are unavailable. Switch to the embedded node."
+        !supportsRNodeInterfaces && nodeConfigDraft.tcpPeers.isEmpty() -> "Add a TCP peer before starting the embedded node."
+        else -> nodeConfigDraft.validationError(supportsBleRNodes)
+    }
     val nodeActionEnabled = nodeSupported && !isStarting && !identityBusy &&
         (isRunning || (identityAvailable && nodeConfigValidationError == null))
     val nodeActionBlockedReason = when {
@@ -392,7 +355,7 @@ internal fun SettingsPage(
                     .getOrDefault(ReticulumRuntimeMode.EMBEDDED),
                 tcpPeers = tcpPeers,
                 rnodeInterfaces = rnodeInterfaces,
-                blePeeringEnabled = supportsBlePeering && blePeeringEnabled,
+                blePeeringEnabled = blePeeringEnabled,
             ),
         )
     }
@@ -555,7 +518,11 @@ internal fun SettingsPage(
                         )
                         Text(
                             if (previewMode) "ISOLATED PREVIEW" else when (nodeState) {
-                                    is ReticulumNodeState.Running -> if (nodeState.interfaceOnline) "CONNECTED" else "RETRYING"
+                                    is ReticulumNodeState.Running -> when {
+                                        !nodeState.tcpStatusKnown -> "RUNNING"
+                                        nodeState.interfaceOnline -> "CONNECTED"
+                                        else -> "RETRYING"
+                                    }
                                     is ReticulumNodeState.Starting -> "STARTING"
                                     is ReticulumNodeState.PreparingRuntime -> "PREPARING"
                                     is ReticulumNodeState.Failed -> "ERROR"
@@ -585,7 +552,7 @@ internal fun SettingsPage(
 
                     if (previewMode) {
                         Text(
-                            "Live interfaces, shared-instance keys, and RRC/LXMF addresses are hidden while preview is on.",
+                            "Live interfaces and RRC/LXMF addresses are hidden while preview is on.",
                             color = Muted,
                             fontSize = 11.sp,
                             lineHeight = 16.sp,
@@ -600,7 +567,7 @@ internal fun SettingsPage(
                             } else if (runtimeMode == ReticulumRuntimeMode.EMBEDDED) {
                                 "Interface settings are saved and the node starts automatically in live mode on next launch."
                             } else {
-                                "The shared-instance RPC key is session-only; re-enter it after restarting the app."
+                                "The saved shared-instance mode is unavailable in LXMF-rs."
                             },
                             color = Muted,
                             fontSize = 11.sp,
@@ -615,15 +582,6 @@ internal fun SettingsPage(
                             }
                         }
 
-                        if (supportsReticulumProtocol) {
-                            RuntimeModeSelection(
-                                selected = runtimeMode,
-                                enabled = !isRunning && !isStarting && nodeSupported,
-                                onDismissKeyboard = onDismissKeyboard,
-                                onSelect = { runtimeModeName = it.name; connectionInputError = null },
-                            )
-                        }
-
                         if (runtimeMode == ReticulumRuntimeMode.EMBEDDED) {
                             Text(
                                 if (!supportsReticulumProtocol) {
@@ -631,7 +589,7 @@ internal fun SettingsPage(
                                 } else if (supportsRNodeInterfaces) {
                                     "Starling can use TCP peers and RNodes together. It stays a client and does not route traffic for other nodes."
                                 } else {
-                                    "Manage outbound TCP client interfaces. Starling stays a client; Reticulum transport routing remains disabled."
+                                    "LXMF-rs supports TCP peers with optional IFAC. Saved RNode and Bluetooth settings are retained but inactive."
                                 },
                                 color = Muted,
                                 fontSize = 11.sp,
@@ -804,26 +762,14 @@ internal fun SettingsPage(
                                 }
                             }
                         } else {
-                            Text(
-                                "Advanced: attach to an RNS shared instance already running on this device. Its RPC key must match; default ports are 37428/37429.",
-                                color = Muted,
-                                fontSize = 11.sp,
-                                lineHeight = 16.sp,
-                            )
-                            OutlinedTextField(
-                                value = existingRpcKey,
-                                onValueChange = { value -> existingRpcKey = value.filter { it.digitToIntOrNull(16) != null }; connectionInputError = null },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Shared instance RPC key (hex)") },
-                                textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace),
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                enabled = !isRunning && !isStarting,
-                            )
+                            TextButton(onClick = { runtimeModeName = ReticulumRuntimeMode.EMBEDDED.name }) {
+                                Text("Use embedded Starling node")
+                            }
                         }
 
                         val stateMessage = when (val state = nodeState) {
                             is ReticulumNodeState.Running -> when {
+                                !state.tcpStatusKnown -> state.tcpConfigurationSummary()
                                 state.sharedInstanceConnected -> "Using the existing local Reticulum shared instance."
                                 state.rnodeInterfaces.isNotEmpty() && state.tcpPeers.isNotEmpty() ->
                                     "${state.onlineTcpPeerIds.size} of ${state.tcpPeers.size} TCP connections online; " +
@@ -844,7 +790,7 @@ internal fun SettingsPage(
                             is ReticulumNodeState.Failed -> state.message
                             is ReticulumNodeState.Unavailable -> state.reason
                             ReticulumNodeState.Stopped -> if (nodeSupported) {
-                                if (supportsReticulumProtocol) "No Reticulum node is running. The app remains in local preview."
+                                if (supportsReticulumProtocol) "No Reticulum node is running."
                                 else "No TCP connection is open. Turn off local preview to test a peer."
                             } else "Embedded RNS is not available on this platform yet."
                         }
@@ -958,7 +904,7 @@ internal fun SettingsPage(
                         }
                         Text("Your nickname on this hub: $selectedRrcNickname", color = Muted, fontSize = 11.sp)
                         val rrcStatusText = when (val state = rrcState) {
-                            ReticulumConnectionState.Disconnected -> "Room messages stay in local preview until an RRC hub welcomes this client."
+                            ReticulumConnectionState.Disconnected -> "Room messages wait for a connection to the RRC hub."
                             ReticulumConnectionState.Starting -> "Preparing the RRC session…"
                             ReticulumConnectionState.Connecting -> "Establishing a Reticulum Link and waiting for WELCOME…"
                             is ReticulumConnectionState.Connected -> "Connected${state.hubName?.takeIf { it.isNotBlank() }?.let { " to $it" }.orEmpty()}. Room messages now use RRC."
@@ -993,7 +939,7 @@ internal fun SettingsPage(
                         title = "Direct messages",
                         subtitle = "LXMF",
                         description = if (localDeliveryAddress == null) {
-                            "Start the Reticulum node to receive a shareable LXMF address and use direct delivery. Unknown senders appear in Requests."
+                            "Start the node to send signed LXMF text messages. Sent means dispatched, not confirmed delivery. Unknown senders appear in Requests."
                         } else {
                             "Your LXMF delivery destination is active. Messages from contacts open in their conversation; unknown senders go to Requests."
                         },
@@ -1079,38 +1025,10 @@ private fun OpenSourceAcknowledgements() {
             onOpenLicense = { uriHandler.openUri(it) },
         )
         AcknowledgementCard(
-            name = "Reticulum",
-            license = "Reticulum License",
-            detail = "Copyright © 2016–2026 Mark Qvist.",
-            licenseUrl = "https://github.com/Sidpatchy/Starling/blob/main/licenses/Reticulum-LICENSE.txt",
-            onOpenLicense = { uriHandler.openUri(it) },
-        )
-        AcknowledgementCard(
-            name = "LXMF",
-            license = "Reticulum License",
-            detail = "Copyright © 2020–2025 Mark Qvist.",
-            licenseUrl = "https://github.com/Sidpatchy/Starling/blob/main/licenses/LXMF-LICENSE.txt",
-            onOpenLicense = { uriHandler.openUri(it) },
-        )
-        AcknowledgementCard(
-            name = "ble-reticulum",
-            license = "MIT License",
-            detail = "Copyright © 2025 torlando-tech. Used for Bluetooth peers on Android.",
-            licenseUrl = "https://github.com/Sidpatchy/Starling/blob/main/licenses/BLE-Reticulum-LICENSE.txt",
-            onOpenLicense = { uriHandler.openUri(it) },
-        )
-        AcknowledgementCard(
-            name = "pySerial",
-            license = "BSD 3-Clause License",
-            detail = "Copyright © 2001–2020 Chris Liechti.",
-            licenseUrl = "https://github.com/Sidpatchy/Starling/blob/main/licenses/PySerial-LICENSE.txt",
-            onOpenLicense = { uriHandler.openUri(it) },
-        )
-        AcknowledgementCard(
-            name = "Python",
-            license = "Python Software Foundation License 2.0",
-            detail = "The Python runtime is distributed by the Python Software Foundation.",
-            licenseUrl = "https://docs.python.org/3/license.html",
+            name = "LXMF-rs",
+            license = "EPL-2.0 or GPL-2.0-or-later",
+            detail = "FreeTAK Team’s Reticulum transport and LXMF Kotlin Multiplatform SDK.",
+            licenseUrl = "https://github.com/FreeTAKTeam/LXMF-rs/blob/main/LICENSE",
             onOpenLicense = { uriHandler.openUri(it) },
         )
         AcknowledgementCard(

@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.io.encoding.Base64
 
 data class ReticulumIdentityInfo(val hash: String, val deliveryAddress: String)
 
@@ -18,8 +17,12 @@ sealed interface ReticulumIdentityState {
 }
 
 /** Private-key operations stay out of chat persistence and UI state. */
-fun interface ReticulumIdentityStore {
-    suspend fun invoke(command: String): String
+interface ReticulumIdentityStore {
+    suspend fun status(): ReticulumIdentityInfo?
+    /** A null key requests explicit creation; an import must validate before replacing the old file. */
+    suspend fun save(imported: ByteArray?): ReticulumIdentityInfo
+    suspend fun export(): ByteArray
+    suspend fun delete()
 }
 
 /** Platform document dialogs; cancellation returns null/false rather than an error. */
@@ -44,7 +47,7 @@ class ReticulumIdentityManager(
 
     suspend fun refresh() = operation {
         try {
-            update(store.invoke("IDENTITY_STATUS"))
+            update(store.status())
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             _state.value = ReticulumIdentityState.Failed(error.message ?: "Could not load the identity.")
@@ -56,7 +59,7 @@ class ReticulumIdentityManager(
 
     suspend fun create() = operation {
         requireStoppedNode()
-        update(store.invoke("IDENTITY_CREATE"))
+        update(store.save(null))
         true
     }
 
@@ -66,7 +69,7 @@ class ReticulumIdentityManager(
         try {
             require(bytes.size == PRIVATE_IDENTITY_BYTES) { "Choose a standard 64-byte Reticulum private identity file." }
             requireStoppedNode()
-            update(store.invoke("IDENTITY_IMPORT\t${Base64.encode(bytes)}"))
+            update(store.save(bytes))
             true
         } finally {
             bytes.fill(0)
@@ -76,11 +79,7 @@ class ReticulumIdentityManager(
     suspend fun exportIdentity() = operation {
         val identity = (_state.value as? ReticulumIdentityState.Available)?.identity
             ?: error("There is no valid identity to export.")
-        val response = store.invoke("IDENTITY_EXPORT")
-        checkIdentityError(response)
-        val fields = response.split('\t')
-        check(fields.size == 2 && fields[0] == "IDENTITY_EXPORT") { "Invalid identity export response." }
-        val bytes = Base64.decode(fields[1])
+        val bytes = store.export()
         try {
             check(bytes.size == PRIVATE_IDENTITY_BYTES) { "The saved identity has an invalid size." }
             files.exportFile(bytes, "starling-${identity.hash}.rnsidentity")
@@ -91,7 +90,8 @@ class ReticulumIdentityManager(
 
     suspend fun delete() = operation {
         requireStoppedNode()
-        update(store.invoke("IDENTITY_DELETE"))
+        store.delete()
+        update(null)
         true
     }
 
@@ -102,8 +102,7 @@ class ReticulumIdentityManager(
         }
     }
 
-    private fun update(response: String) {
-        val identity = parseReticulumIdentity(response)
+    private fun update(identity: ReticulumIdentityInfo?) {
         _state.value = identity?.let(ReticulumIdentityState::Available) ?: ReticulumIdentityState.Missing
         onIdentityChanged(identity)
     }
@@ -125,19 +124,3 @@ class ReticulumIdentityManager(
 }
 
 internal const val PRIVATE_IDENTITY_BYTES = 64
-
-internal fun parseReticulumIdentity(response: String): ReticulumIdentityInfo? {
-    checkIdentityError(response)
-    if (response == "IDENTITY_MISSING") return null
-    val fields = response.split('\t')
-    check(fields.size == 3 && fields[0] == "MANAGED_IDENTITY" && fields.drop(1).all { field ->
-        field.length == 32 && field.all { it in "0123456789abcdef" }
-    }) { "Invalid identity status response." }
-    return ReticulumIdentityInfo(fields[1], fields[2])
-}
-
-private fun checkIdentityError(response: String) {
-    if (response.startsWith("ERROR\t")) {
-        throw IllegalStateException(response.substringAfter('\t').decodeBridgeBase64().ifBlank { "Identity operation failed." })
-    }
-}
